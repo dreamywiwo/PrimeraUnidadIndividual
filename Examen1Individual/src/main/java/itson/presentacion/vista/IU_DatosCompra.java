@@ -29,6 +29,7 @@ public class IU_DatosCompra extends javax.swing.JPanel {
     public interface PagoListener {
         void onPagar();
         void onCancelar();
+        void onNuevaCompra();
     }
 
     private PagoListener listener;
@@ -237,9 +238,23 @@ public class IU_DatosCompra extends javax.swing.JPanel {
         btnPagar.setText("Cerrar");
         btnPagar.setVisible(true);
         btnCancelar.setVisible(false); 
-        
+
+        btnPagar.addActionListener(e -> {
+            if (listener != null) {
+                listener.onNuevaCompra();
+            }
+        });
+
         revalidate();
         repaint();
+    }
+
+    private void limpiarTodoParaNuevaCompra() {
+        limpiarPanel();
+
+        if (listener != null) {
+            listener.onCancelar();
+        }
     }
 
     private JLabel crearLabel(String texto) {

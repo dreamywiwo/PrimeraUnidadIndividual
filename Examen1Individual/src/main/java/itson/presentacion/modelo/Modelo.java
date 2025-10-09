@@ -88,12 +88,12 @@ public class Modelo implements IModelo, ISubject {
             System.out.println("DEBUG Modelo.pagar: Llamando a dominio.realizarPago");
             this.ticket = dominio.realizarPago(clienteId, tarjetaSeleccionada.getId());
 
-            this.carrito = dominio.obtenerCarrito(clienteId);
-            this.tarjetaSeleccionada = null;  
-            this.tarjetasCliente = null;     
-            this.mostrarSeleccionTarjeta = false; 
+            this.carrito = dominio.obtenerCarrito(clienteId); 
+            this.tarjetaSeleccionada = null;
+            this.tarjetasCliente = null;
+            this.mostrarSeleccionTarjeta = false;
 
-            System.out.println("DEBUG Modelo.pagar: Datos limpiados - notificando observadores");
+            System.out.println("DEBUG Modelo.pagar: Pago completado, estados limpiados");
         } else {
             System.out.println("DEBUG Modelo.pagar: No hay tarjeta seleccionada");
             this.mensaje = "No hay tarjeta seleccionada";
@@ -222,5 +222,15 @@ public class Modelo implements IModelo, ISubject {
         for (IObserver observer : observers) {
             observer.update(this);
         }
+    }
+
+    public void limpiarEstadoCompra() {
+        this.tarjetasCliente = null;
+        this.tarjetaSeleccionada = null;
+        this.ticket = null;
+        this.mensaje = null;
+        this.mostrarSeleccionTarjeta = false;
+
+        notifyObservers();
     }
 }

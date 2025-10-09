@@ -41,4 +41,8 @@ public class ControlComprarProducto {
     public void limpiarSeleccionTarjeta() {
         modelo.limpiarSeleccionTarjeta();
     }
+
+    public void limpiarParaNuevaCompra() {
+        modelo.limpiarEstadoCompra();
+    }
 }

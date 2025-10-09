@@ -106,8 +106,16 @@ public class IU_ComprarProducto extends javax.swing.JFrame implements IObserver 
 
             @Override
             public void onCancelar() {
-                System.out.println("Pago cancelado");
+                System.out.println("Operación cancelada");
                 jPanelContenedorDatosCompra.setVisible(false);
+                control.limpiarSeleccionTarjeta();
+            }
+
+            @Override
+            public void onNuevaCompra() {
+                System.out.println("Preparando para nueva compra");
+                jPanelContenedorDatosCompra.setVisible(false);
+                control.limpiarParaNuevaCompra();
             }
         });
 

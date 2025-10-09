@@ -12,7 +12,16 @@ import itson.presentacion.modelo.IModelo;
 import itson.presentacion.modelo.IObserver;
 import itson.presentacion.modelo.Modelo;
 import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.Component;
+import java.awt.Cursor;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseMotionAdapter;
 import java.util.List;
+import javax.swing.JLayeredPane;
+import javax.swing.JPanel;
 
 /**
  *
@@ -23,29 +32,31 @@ public class IU_ComprarProducto extends javax.swing.JFrame implements IObserver 
     private IU_Producto panelProductos;
     private IU_Carrito panelCarrito;
     private IU_DatosCompra panelDatosCompra;
-    
+
     private IU_SeleccionarTarjeta dialogoTarjeta;
     private boolean mostrandoDialogoTarjeta = false;
 
     private ControlComprarProducto control;
-    private String clienteId = "1"; 
+    private String clienteId = "1";
+
+    private JPanel overlayPanel;
 
     public IU_ComprarProducto(ControlComprarProducto control) {
         this.control = control;
-        
+
         initComponents();
         initCustomComponents();
         setLocationRelativeTo(null);
     }
-    
+
     public interface ProductoListener {
         void onAgregarProducto(String productoId);
     }
-    
+
     public interface TarjetaListener {
         void onSeleccionarTarjeta(String tarjetaId);
     }
-    
+
     public interface PagoListener {
         void onPagar();
     }
@@ -75,28 +86,35 @@ public class IU_ComprarProducto extends javax.swing.JFrame implements IObserver 
             }
         });
 
-        // Diálogo de selección de tarjetas
+        // Diálogo de selección de tarjetas (modal)
         dialogoTarjeta = new IU_SeleccionarTarjeta(this, true);
         dialogoTarjeta.setListener(new IU_SeleccionarTarjeta.TarjetaListener() {
             @Override
             public void onSeleccionarTarjeta(String tarjetaId) {
-
+                // Solo selección, sin confirmar
             }
 
             @Override
             public void onCancelar() {
                 System.out.println("Selección de tarjeta cancelada");
                 mostrandoDialogoTarjeta = false;
+
+                // El diálogo se cierra automáticamente porque es modal
+                // No necesitamos hacer nada más aquí
             }
 
             @Override
             public void onConfirmar(String tarjetaId) {
                 System.out.println("Tarjeta confirmada: " + tarjetaId);
                 mostrandoDialogoTarjeta = false;
+
+                // El diálogo se cierra automáticamente porque es modal
+                // Llamar al control para procesar la selección
                 control.clickSeleccionarTarjeta(tarjetaId);
             }
         });
 
+        // Panel de datos de compra (el panel que se muestra en la parte inferior)
         panelDatosCompra = new IU_DatosCompra();
         panelDatosCompra.setListener(new IU_DatosCompra.PagoListener() {
             @Override
@@ -106,14 +124,14 @@ public class IU_ComprarProducto extends javax.swing.JFrame implements IObserver 
 
             @Override
             public void onCancelar() {
-                System.out.println("Operación cancelada");
+                bloquearInterfaz(false);
                 jPanelContenedorDatosCompra.setVisible(false);
                 control.limpiarSeleccionTarjeta();
             }
 
             @Override
             public void onNuevaCompra() {
-                System.out.println("Preparando para nueva compra");
+                bloquearInterfaz(false);
                 jPanelContenedorDatosCompra.setVisible(false);
                 control.limpiarParaNuevaCompra();
             }
@@ -127,14 +145,43 @@ public class IU_ComprarProducto extends javax.swing.JFrame implements IObserver 
         jPanelContenerCarrito.add(panelCarrito, BorderLayout.CENTER);
 
         jPanelColorRosa.setLayout(new BorderLayout());
-        
+
         // jPanelContenedorDatosCompra contendrá el panel de datos de compra
         jPanelContenedorDatosCompra.setLayout(new BorderLayout());
         jPanelContenedorDatosCompra.add(panelDatosCompra, BorderLayout.CENTER);
 
         jPanelContenedorDatosCompra.setVisible(false);
+
+        overlayPanel = new JPanel();
+        overlayPanel.setBackground(new Color(0, 0, 0, 100)); 
+        overlayPanel.setOpaque(false);
+        overlayPanel.setVisible(false);
+        overlayPanel.setLayout(new BorderLayout()); 
+
+        overlayPanel.setEnabled(false);
+
+        getLayeredPane().add(overlayPanel, JLayeredPane.MODAL_LAYER);
+
+        addComponentListener(new ComponentAdapter() {
+            @Override
+            public void componentResized(ComponentEvent e) {
+                ajustarOverlay();
+            }
+        });
+
+        // Ajustar overlay inicialmente
+        ajustarOverlay();
     }
 
+    private void ajustarOverlay() {
+        if (overlayPanel != null) {
+            overlayPanel.setBounds(0, 0, getWidth(), getHeight());
+        }
+    }
+
+    /**
+     * Actualiza la vista con el modelo
+     */
     @Override
     public void update(IModelo context) {
         if (context instanceof Modelo) {
@@ -147,48 +194,107 @@ public class IU_ComprarProducto extends javax.swing.JFrame implements IObserver 
             CompraDTO ticket = modelo.getTicket();
             String mensaje = modelo.getMensaje();
 
-            // DEBUG: Verificar datos
             System.out.println("Carrito: " + (carrito != null ? carrito.getProductos().size() + " productos" : "null"));
             System.out.println("Tarjeta seleccionada: " + (tarjetaSeleccionada != null ? "SÍ" : "NO"));
-            System.out.println("Ticket: " + (ticket != null ? "SÍ - pagada: " + ticket.isPagada() : "NO"));
+            System.out.println("Ticket: " + (ticket != null ? "SÍ" : "NO"));
             System.out.println("Mensaje: " + mensaje);
-            System.out.println("Tarjetas disponibles: " + (tarjetas != null ? tarjetas.size() : "null"));
 
-            // Actualizar los paneles principales
+            // Actualizar paneles
             panelProductos.mostrarProductos(productos);
             panelCarrito.actualizar(carrito);
-
-            // Actualizar panel de datos de compra
             panelDatosCompra.actualizar(tarjetaSeleccionada, ticket, mensaje);
 
-            // CORRECCIÓN: Controlar visibilidad del panel contenedor de datos de compra
-            // Mostrar el panel si hay CUALQUIER dato relevante (tarjeta, ticket o mensaje)
+            // Controlar visibilidad del panel de datos
             boolean mostrarPanelDatos = (tarjetaSeleccionada != null) || (ticket != null) || (mensaje != null);
-            jPanelContenedorDatosCompra.setVisible(mostrarPanelDatos);
 
-            // DEBUG adicional para visibilidad
-            System.out.println("Mostrar panel datos: " + mostrarPanelDatos);
-            System.out.println("Panel contenedor visible: " + jPanelContenedorDatosCompra.isVisible());
-            System.out.println("Panel contenedor bounds: " + jPanelContenedorDatosCompra.getBounds());
+            if (mostrarPanelDatos) {
+                System.out.println("Mostrando panel de datos con overlay");
+                bloquearInterfaz(true);
+                jPanelContenedorDatosCompra.setVisible(true);
+            } else {
+                System.out.println("Ocultando panel de datos");
+                bloquearInterfaz(false);
+                jPanelContenedorDatosCompra.setVisible(false);
+            }
 
+            // Controlar diálogo de tarjetas
             if (ticket != null) {
-                System.out.println("Hay ticket, ocultando diálogo de tarjetas");
-                dialogoTarjeta.setVisible(false);
+                // Hay ticket - ocultar diálogo si está visible
+                if (dialogoTarjeta.isVisible()) {
+                    dialogoTarjeta.setVisible(false);
+                }
                 mostrandoDialogoTarjeta = false;
             } else if (tarjetas != null && !tarjetas.isEmpty() && 
                       tarjetaSeleccionada == null && 
-                      !dialogoTarjeta.isVisible() &&
                       !mostrandoDialogoTarjeta) {
 
+                // Mostrar diálogo de tarjetas
                 System.out.println("Mostrando diálogo de tarjetas");
                 dialogoTarjeta.mostrarTarjetas(tarjetas);
                 dialogoTarjeta.setVisible(true);
                 mostrandoDialogoTarjeta = true;
             }
-
         }
     }
     
+    /**
+     * Bloquea o desbloquea la interfaz con el overlay.
+     */
+    private void bloquearInterfaz(boolean bloquear) {
+        System.out.println("DEBUG: bloquearInterfaz(" + bloquear + ")");
+
+        if (bloquear) {
+            overlayPanel.setVisible(true);
+            overlayPanel.setBounds(0, 0, getWidth(), getHeight());
+
+            getLayeredPane().setLayer(jPanelContenedorDatosCompra, JLayeredPane.POPUP_LAYER);
+            getLayeredPane().setLayer(overlayPanel, JLayeredPane.MODAL_LAYER);
+
+            jPanelContenedorDatosCompra.setVisible(true);
+
+            setInterfazActiva(false);
+        } else {
+            overlayPanel.setVisible(false);
+
+            getLayeredPane().setLayer(jPanelContenedorDatosCompra, JLayeredPane.DEFAULT_LAYER);
+
+            setInterfazActiva(true);
+        }
+
+        // Forzar repintado
+        revalidate();
+        repaint();
+    }
+
+    /**
+     * Activa/desactiva componentes interactivos del fondo.
+     */
+    private void setInterfazActiva(boolean activa) {
+        Component[] components = {
+            jPanelContenedorProductos, 
+            jPanelContenerCarrito, 
+            jPanelColorRosa, 
+            jPanelHeaderLogo
+        };
+
+        for (Component component : components) {
+            component.setEnabled(activa);
+            if (component instanceof JPanel) {
+                setPanelEnabled((JPanel) component, activa);
+            }
+        }
+    }
+
+    private void setPanelEnabled(JPanel panel, boolean enabled) {
+        panel.setEnabled(enabled);
+        Component[] components = panel.getComponents();
+        for (Component component : components) {
+            component.setEnabled(enabled);
+            if (component instanceof JPanel) {
+                setPanelEnabled((JPanel) component, enabled);
+            }
+        }
+    }
     /**
      * This method is called from within the constructor to initialize the form.
      * WARNING: Do NOT modify this code. The content of this method is always
@@ -283,7 +389,22 @@ public class IU_ComprarProducto extends javax.swing.JFrame implements IObserver 
 
         pack();
     }// </editor-fold>//GEN-END:initComponents
+    
+    /**
+    * Muestra el panel de datos de compra y bloquea la interfaz de fondo
+    */
+   private void mostrarPanelDatosCompra() {
+       jPanelContenedorDatosCompra.setVisible(true);
+       bloquearInterfaz(true);
+   }
 
+   /**
+    * Oculta el panel de datos de compra y desbloquea la interfaz
+    */
+   private void ocultarPanelDatosCompra() {
+       jPanelContenedorDatosCompra.setVisible(false);
+       bloquearInterfaz(false);
+   }
 
     // Variables declaration - do not modify//GEN-BEGIN:variables
     private javax.swing.JLabel jLabelLogo;

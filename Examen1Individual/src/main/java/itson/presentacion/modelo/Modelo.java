@@ -63,21 +63,35 @@ public class Modelo implements IModelo, ISubject {
     }
 
     public void procederPago(String clienteId) {
+        System.out.println("DEBUG Modelo.procederPago: Iniciando para cliente " + clienteId);
+
         this.carrito = dominio.obtenerCarrito(clienteId);
         if (carrito == null || carrito.getProductos().isEmpty()) {
             this.mensaje = "El carrito está vacío";
             this.mostrarSeleccionTarjeta = false;
+            System.out.println("DEBUG Modelo.procederPago: Carrito vacío");
         } else {
+            // Siempre cargar las tarjetas del cliente
             this.tarjetasCliente = dominio.obtenerTarjetasCliente(clienteId);
             this.mensaje = null;
-            this.mostrarSeleccionTarjeta = true; 
+            this.mostrarSeleccionTarjeta = true;
+
+            System.out.println("DEBUG Modelo.procederPago: Tarjetas cargadas: " + 
+                (tarjetasCliente != null ? tarjetasCliente.size() : "null"));
+            System.out.println("DEBUG Modelo.procederPago: Mostrar selección tarjeta: " + mostrarSeleccionTarjeta);
         }
         notifyObservers();
     }
 
     public void seleccionarTarjeta(String tarjetaId) {
+        System.out.println("DEBUG Modelo.seleccionarTarjeta: Seleccionando tarjeta ID: " + tarjetaId);
+
         this.tarjetaSeleccionada = dominio.obtenerDatosTarjeta(tarjetaId);
         this.mostrarSeleccionTarjeta = false;
+
+        System.out.println("DEBUG Modelo.seleccionarTarjeta: Tarjeta seleccionada: " + 
+            (this.tarjetaSeleccionada != null ? this.tarjetaSeleccionada.getId() : "null"));
+
         notifyObservers();
     }
 
@@ -225,11 +239,15 @@ public class Modelo implements IModelo, ISubject {
     }
 
     public void limpiarEstadoCompra() {
-        this.tarjetasCliente = null;
+        System.out.println("DEBUG Modelo: Limpiando estado para nueva compra");
+
         this.tarjetaSeleccionada = null;
         this.ticket = null;
         this.mensaje = null;
         this.mostrarSeleccionTarjeta = false;
+
+        System.out.println("DEBUG Modelo: Estado limpiado - Tarjeta seleccionada: " + 
+            (this.tarjetaSeleccionada != null ? this.tarjetaSeleccionada.getId() : "null"));
 
         notifyObservers();
     }
